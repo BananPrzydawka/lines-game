@@ -6,10 +6,10 @@
 
 body {
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: #121212;
     min-height: 100vh;
     padding: 20px;
-    color: #333;
+    color: #e0e0e0;
 }
 
 .container {
@@ -33,16 +33,17 @@ h1 {
 }
 
 .card {
-    background: white;
+    background: #1e1e1e;
     border-radius: 12px;
     padding: 30px;
     margin-bottom: 20px;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
     text-align: center;
+    border: 1px solid #333;
 }
 
 .card h2 {
-    color: #667eea;
+    color: #a5b4fc;
     margin-bottom: 20px;
 }
 
@@ -67,12 +68,14 @@ h1 {
 }
 
 .btn-secondary {
-    background: #f0f0f0;
-    color: #333;
+    background: #333;
+    color: #e0e0e0;
+    border: 1px solid #444;
+    min-width: 190px;
 }
 
 .btn-secondary:hover {
-    background: #e0e0e0;
+    background: #444;
 }
 
 .btn:disabled {
@@ -84,7 +87,9 @@ h1 {
 .input {
     padding: 12px 20px;
     font-size: 1.1rem;
-    border: 2px solid #ddd;
+    border: 2px solid #333;
+    background: #252525;
+    color: #fff;
     border-radius: 8px;
     width: 200px;
     text-align: center;
@@ -99,7 +104,7 @@ h1 {
 }
 
 .hint {
-    color: #666;
+    color: #aaa;
     font-size: 0.9rem;
     margin-top: 10px;
 }
@@ -110,12 +115,13 @@ h1 {
     color: #667eea;
     letter-spacing: 5px;
     margin: 20px 0;
+    min-width: 190px;
 }
 
 .error {
-    background: #fee;
-    border: 1px solid #fcc;
-    color: #c33;
+    background: #2a1515;
+    border: 1px solid #5a2a2a;
+    color: #ff8e8e;
     padding: 15px;
     border-radius: 8px;
     text-align: center;
@@ -123,14 +129,15 @@ h1 {
 }
 
 .rules-section {
-    background: white;
+    background: #1e1e1e;
     border-radius: 12px;
     padding: 30px;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    border: 1px solid #333;
 }
 
 .rules-section h2 {
-    color: #667eea;
+    color: #a5b4fc;
     margin-bottom: 20px;
 }
 
@@ -141,7 +148,7 @@ h1 {
 
 .rules li {
     padding: 12px 0;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid #333;
     line-height: 1.6;
 }
 
@@ -168,10 +175,11 @@ h1 {
     justify-content: space-between;
     align-items: center;
     margin-bottom: 20px;
-    background: white;
+    background: #1e1e1e;
     padding: 20px 30px;
     border-radius: 12px;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    border: 1px solid #333;
 }
 
 .header h1 {
@@ -180,22 +188,14 @@ h1 {
 }
 
 .header .room-code {
-    background: #667eea;
-    color: white;
+    background: #312e81;
+    color: #e0e7ff;
     padding: 10px 20px;
     border-radius: 8px;
     font-weight: bold;
     font-size: 1.1rem;
-}
-
-.status-bar {
-    background: white;
-    padding: 15px 30px;
-    border-radius: 8px;
-    margin-bottom: 20px;
-    text-align: center;
-    font-weight: 600;
-    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    border: 1px solid #4338ca;
+    margin: 5px;
 }
 
 .players-info {
@@ -206,11 +206,12 @@ h1 {
 }
 
 .player-card {
-    background: white;
+    background: #1e1e1e;
     padding: 20px;
     border-radius: 12px;
     text-align: center;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    border: 1px solid #333;
 }
 
 .player-card h3 {
@@ -300,16 +301,18 @@ h1 {
     font-weight: bold;
     cursor: pointer;
     transition: all 0.2s ease;
-    background: #f0f0f0;
+    background: #2a2a2a;
+    color: #777;
     border-radius: 4px;
 }
 
 .cell.playable {
-    background: #e8e8e8;
+    background: #666;
+    color: #999;
 }
 
 .cell.playable:hover {
-    background: #d0d0d0;
+    background: #888;
     transform: scale(1.1);
 }
 
@@ -344,21 +347,23 @@ h1 {
 }
 
 .move-status {
-    background: white;
+    background: #1e1e1e;
     padding: 15px;
     border-radius: 8px;
     margin-bottom: 15px;
     font-weight: 600;
-    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+    border: 1px solid #333;
 }
 
 .moves-counter {
     text-align: center;
-    background: white;
+    background: #1e1e1e;
     padding: 15px;
     border-radius: 8px;
     font-size: 1.1rem;
-    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+    border: 1px solid #333;
 }
 
 .moves-counter strong {
@@ -380,16 +385,18 @@ h1 {
 }
 
 .modal-content {
-    background: white;
+    background: #1e1e1e;
     padding: 40px;
     border-radius: 12px;
     text-align: center;
     max-width: 500px;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+    border: 1px solid #333;
+    color: #e0e0e0;
 }
 
 .modal-content h2 {
-    color: #667eea;
+    color: #a5b4fc;
     margin-bottom: 20px;
     font-size: 2rem;
 }
@@ -397,7 +404,33 @@ h1 {
 .modal-content p {
     font-size: 1.2rem;
     margin-bottom: 30px;
-    color: #555;
+    color: #aaa;
+}
+
+.not-found-container, .error-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 80vh;
+    text-align: center;
+}
+
+.not-found-container h2, .error-container h1 {
+    font-size: 5rem;
+    color: #a5b4fc;
+    margin-bottom: 20px;
+}
+
+.not-found-container p, .error-container p {
+    font-size: 1.5rem;
+    margin-bottom: 40px;
+    color: #aaa;
+}
+
+.error-icon {
+    font-size: 4rem;
+    margin-bottom: 20px;
 }
 
 /* Responsive design */
@@ -420,22 +453,99 @@ h1 {
 }
 
 @media (max-width: 768px) {
+    body {
+        padding: 10px;
+    }
+
     h1 {
-        font-size: 2rem;
+        font-size: 1.5rem;
+    }
+
+    .header {
+        padding: 10px 15px;
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-content: center;
+    }
+
+    .header .room-code {
+        order: 3;
+        width: 100%;
+        text-align: center;
     }
     
+    .players-info {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+    }
+
+    .player-x {
+        order: 1;
+    }
+
+    .player-o {
+        order: 2;
+    }
+
+    .player-card {
+        padding: 10px;
+    }
+
+    .player-card h3 {
+        font-size: 0.9rem;
+        margin-bottom: 5px;
+    }
+
+    .board-container {
+        grid-column: span 2;
+        order: 3;
+        overflow-x: auto;
+        padding: 5px;
+        background: #1e1e1e;
+        border-radius: 8px;
+        border: 1px solid #333;
+    }
+
     .game-board {
-        grid-template-columns: repeat(16, 20px);
-        grid-template-rows: repeat(10, 20px);
+        grid-template-columns: repeat(16, 18px);
+        grid-template-rows: repeat(10, 18px);
+        gap: 1px;
+        padding: 5px;
     }
     
     .cell {
-        width: 20px;
-        height: 20px;
-        font-size: 0.8rem;
+        width: 18px;
+        height: 18px;
+        font-size: 0.6rem;
     }
     
     .timer {
-        font-size: 1.5rem;
+        font-size: 1.2rem;
+        margin: 5px 0;
+    }
+
+    .score {
+        font-size: 0.9rem;
+    }
+
+    .score span {
+        font-size: 1.1rem;
+    }
+
+    .not-found-container h2, .error-container h1 {
+        font-size: 3rem;
+    }
+
+    .not-found-container p, .error-container p {
+        font-size: 1.1rem;
+        padding: 0 20px;
+    }
+
+    .error-icon {
+        font-size: 3rem;
+    }
+
+    .not-found-container, .error-container {
+        padding: 20px;
     }
 }

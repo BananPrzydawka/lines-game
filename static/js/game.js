@@ -5,8 +5,11 @@ let selectedCell = null;
 let gameStarted = false;
 let moveSubmitted = false;
 let timerInterval = null;
-let myTimeLeft = 600;
-let opponentTimeLeft = 600;
+let clocks = {
+    X: { timeLeft: 300, running: false },
+    O: { timeLeft: 300, running: false }
+};
+let lastSyncTimestamp = 0; // Server-side timestamp of the last sync
 
 // Board dimensions
 const BOARD_HEIGHT = 10;
@@ -14,7 +17,6 @@ const BOARD_WIDTH = 16;
 
 // DOM elements
 const gameBoard = document.getElementById('gameBoard');
-const statusText = document.getElementById('statusText');
 const moveStatusText = document.getElementById('moveStatusText');
 const submitMoveBtn = document.getElementById('submitMoveBtn');
 const timerX = document.getElementById('timerX');
@@ -34,7 +36,10 @@ function init() {
     socket = io();
     
     // Join the room
-    socket.emit('join_game', { room: ROOM_CODE });
+    socket.emit('join_game', { 
+        room: ROOM_CODE,
+        session_id: SESSION_ID
+    });
     
     // Set up event listeners
     socket.on('player_assigned', handlePlayerAssigned);
@@ -119,14 +124,11 @@ function updateBoardState(gameData) {
     }
     
     // Update scores
-    scoreX.textContent = gameData.scores.X / 2;
-    scoreO.textContent = gameData.scores.O / 2;
+    scoreX.textContent = gameData.scores.X;
+    scoreO.textContent = gameData.scores.O;
     
     // Update move count
     moveCount.textContent = gameData.moves_made;
-    
-    // Update timers
-    updateTimers(gameData.time_left);
 }
 
 // Get cell element by coordinates
@@ -190,6 +192,7 @@ function submitMove() {
     
     socket.emit('submit_move', {
         room: ROOM_CODE,
+        session_id: SESSION_ID,
         row: selectedCell.row,
         col: selectedCell.col
     });
@@ -202,24 +205,21 @@ function submitMove() {
 // Socket event handlers
 function handlePlayerAssigned(data) {
     myPlayer = data.player;
-    statusText.textContent = `You are Player ${myPlayer}. Waiting for opponent...`;
 }
 
 function handleGameStart(data) {
     gameStarted = true;
-    statusText.textContent = 'Game started! Select your move.';
     submitMoveBtn.classList.remove('hidden');
     updateBoardState(data.game);
     startTimer();
 }
 
 function handleWaitingForPlayer(data) {
-    statusText.textContent = 'Waiting for another player to join...';
     updateBoardState(data.game);
 }
 
 function handleMoveSubmitted(data) {
-    const opponent = data.player === 'X' ? 'O' : 'X';
+    updateBoardState(data.game);
     if (data.player === myPlayer) {
         updateStatus('Move submitted! Waiting for opponent...');
     } else {
@@ -233,10 +233,6 @@ function handleMovesExecuted(data) {
     submitMoveBtn.disabled = true;
     updateBoardState(data.game);
     updateStatus('Both moves revealed! Make your next move.');
-    
-    // Sync timers with server values
-    myTimeLeft = data.game.time_left[myPlayer];
-    opponentTimeLeft = data.game.time_left[myPlayer === 'X' ? 'O' : 'X'];
 }
 
 function handleInvalidMove(data) {
@@ -258,80 +254,77 @@ function handleGameOver(data) {
 function handlePlayerLeft(data) {
     gameStarted = false;
     clearInterval(timerInterval);
-    statusText.textContent = data.message;
     updateStatus(data.message);
 }
 
 function handleError(data) {
-    statusText.textContent = `Error: ${data.message}`;
+    updateStatus(`Error: ${data.message}`);
 }
 
 function handleTimerUpdate(data) {
-    updateTimers(data.time_left);
+    updateBoardState(data.game);
 }
 
-// Update timers
-function updateTimers(timeLeft) {
-    myTimeLeft = timeLeft[myPlayer];
-    opponentTimeLeft = timeLeft[myPlayer === 'X' ? 'O' : 'X'];
-    
-    timerX.textContent = formatTime(timeLeft.X);
-    timerO.textContent = formatTime(timeLeft.O);
+// Send ping to server occasionally to keep in sync and handle timeouts
+setInterval(() => {
+    if (gameStarted) {
+        socket.emit('ping_sync', {
+            room: ROOM_CODE
+        });
+    }
+}, 2000);
+
+// Update timers display
+function updateTimers() {
+    const now = Date.now() / 1000;
+    const elapsedSinceSync = lastSyncTimestamp ? Math.max(0, now - lastSyncTimestamp) : 0;
+
+    const displayTime = {
+        X: clocks.X.timeLeft,
+        O: clocks.O.timeLeft
+    };
+
+    if (clocks.X.running) displayTime.X = Math.max(0, clocks.X.timeLeft - elapsedSinceSync);
+    if (clocks.O.running) displayTime.O = Math.max(0, clocks.O.timeLeft - elapsedSinceSync);
+
+    timerX.textContent = formatTime(displayTime.X);
+    timerO.textContent = formatTime(displayTime.O);
     
     // Add warning classes
     timerX.className = 'timer';
     timerO.className = 'timer';
     
-    if (timeLeft.X <= 60) {
-        timerX.classList.add('warning');
-    }
-    if (timeLeft.X <= 30) {
-        timerX.classList.add('danger');
-    }
-    if (timeLeft.O <= 60) {
-        timerO.classList.add('warning');
-    }
-    if (timeLeft.O <= 30) {
-        timerO.classList.add('danger');
-    }
+    if (displayTime.X <= 60) timerX.classList.add('warning');
+    if (displayTime.X <= 30) timerX.classList.add('danger');
+    if (displayTime.O <= 60) timerO.classList.add('warning');
+    if (displayTime.O <= 30) timerO.classList.add('danger');
     
-    // Update turn indicators
-    turnX.classList.remove('active');
-    turnO.classList.remove('active');
-    
-    if (gameStarted && !moveSubmitted) {
-        if (myPlayer === 'X') {
-            turnX.classList.add('active');
-        } else {
-            turnO.classList.add('active');
-        }
-    }
+    // Update turn indicators (active if current player's clock is running)
+    turnX.classList.toggle('active', clocks.X.running);
+    turnO.classList.toggle('active', clocks.O.running);
 }
 
-// Start timer
+// Global update function for game state in JS
+const originalUpdateBoardState = updateBoardState;
+updateBoardState = function(gameData) {
+    originalUpdateBoardState(gameData);
+    
+    // Update clock data
+    clocks.X.timeLeft = gameData.time_left.X;
+    clocks.X.running = gameData.clocks_running.X;
+    clocks.O.timeLeft = gameData.time_left.O;
+    clocks.O.running = gameData.clocks_running.O;
+    
+    lastSyncTimestamp = gameData.sync_time;
+    
+    // Immediate visual update
+    updateTimers();
+};
+
+// Start timer loop for smooth visual updates
 function startTimer() {
-    timerInterval = setInterval(() => {
-        if (!gameStarted) {
-            return;
-        }
-        
-        // Only update my timer if I haven't submitted my move yet
-        if (!moveSubmitted) {
-            myTimeLeft -= 0.1;
-            if (myTimeLeft <= 0) {
-                myTimeLeft = 0;
-                gameStarted = false;
-                clearInterval(timerInterval);
-            }
-        }
-        
-        const timeLeft = {
-            X: myPlayer === 'X' ? myTimeLeft : opponentTimeLeft,
-            O: myPlayer === 'O' ? myTimeLeft : opponentTimeLeft
-        };
-        
-        updateTimers(timeLeft);
-    }, 100);
+    if (timerInterval) clearInterval(timerInterval);
+    timerInterval = setInterval(updateTimers, 100);
 }
 
 // Format time as MM:SS

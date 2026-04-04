@@ -3,24 +3,23 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lines Game - Room {{ room_code }}</title>
+    <title>Linie :D - Room {{ room_code }}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
     <div class="game-container">
         <div class="header">
-            <h1>Lines Game</h1>
+            <button onclick="window.location.href='/'" class="btn btn-secondary">← Back</button>
+            <div class="moves-counter">
+                <span>Move: <strong id="moveCount">0</strong></span>
+            </div>
             <span class="room-code">Room: {{ room_code }}</span>
-        </div>
-        
-        <div id="gameStatus" class="status-bar">
-            <span id="statusText">Connecting...</span>
         </div>
         
         <div class="players-info">
             <div class="player-card player-x">
                 <h3>Player X</h3>
-                <div class="timer" id="timerX">10:00</div>
+                <div class="timer" id="timerX">00:00</div>
                 <div class="score">Score: <span id="scoreX">0</span></div>
                 <div class="turn-indicator" id="turnX"></div>
             </div>
@@ -31,7 +30,7 @@
             
             <div class="player-card player-o">
                 <h3>Player O</h3>
-                <div class="timer" id="timerO">10:00</div>
+                <div class="timer" id="timerO">00:00</div>
                 <div class="score">Score: <span id="scoreO">0</span></div>
                 <div class="turn-indicator" id="turnO"></div>
             </div>
@@ -42,10 +41,6 @@
                 <span id="moveStatusText">Waiting for game to start...</span>
             </div>
             <button id="submitMoveBtn" class="btn btn-primary hidden" disabled>Submit Move</button>
-        </div>
-        
-        <div class="moves-counter">
-            <span>Move: <strong id="moveCount">0</strong></span>
         </div>
         
         <div id="gameOverModal" class="modal hidden">
@@ -59,6 +54,7 @@
     
     <script>
         const ROOM_CODE = '{{ room_code }}';
+        const SESSION_ID = '{{ session_id }}';
     </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.6.1/socket.io.min.js"></script>
     <script src="{{ url_for('static', filename='js/game.js') }}"></script>

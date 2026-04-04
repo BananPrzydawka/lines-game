@@ -45,10 +45,26 @@ class GameState:
         self.game_started = False
         self.game_over = False
         self.winner = None
-        self.time_left = {'X': 300, 'O': 300}  # 5 minutes each in seconds
-        self.last_update = datetime.now()
-        self.move_start_times = {'X': None, 'O': None}  # When each player started their current move
+        self.time_left = {'X': 900.0, 'O': 900.0}  # 5 minutes each in seconds
+        self.last_sync_time = None # datetime of last time_left update
+        self.clocks_running = {'X': False, 'O': False}
+
+    def update_timers(self):
+        if not self.game_started or self.game_over or not self.last_sync_time:
+            return
+
+        now = datetime.now()
+        elapsed = (now - self.last_sync_time).total_seconds()
         
+        for p in ['X', 'O']:
+            if self.clocks_running[p]:
+                self.time_left[p] = max(0.0, self.time_left[p] - elapsed)
+                if self.time_left[p] <= 0:
+                    self.game_over = True
+                    self.winner = 'O' if p == 'X' else 'X'
+        
+        self.last_sync_time = now
+
     def to_dict(self):
         return {
             'board': {f"{r},{c}": val for (r, c), val in self.board.items()},
@@ -61,6 +77,8 @@ class GameState:
             'game_over': self.game_over,
             'winner': self.winner,
             'time_left': self.time_left,
+            'clocks_running': self.clocks_running,
+            'sync_time': self.last_sync_time.timestamp() if self.last_sync_time else None,
             'pending_moves': {k: f"{v[0]},{v[1]}" if v else None for k, v in self.pending_moves.items()}
         }
 
@@ -77,16 +95,29 @@ def create_room():
     games[room_code] = GameState(room_code)
     return jsonify({'room_code': room_code})
 
+@app.errorhandler(404)
+def page_not_found(e):
+    return render_template('404.html'), 404
+
 @app.route('/join', methods=['GET'])
 def join():
     room_code = request.args.get('room')
     if room_code not in games:
-        return "Room not found", 404
-    return render_template('game.html', room_code=room_code)
+        return render_template('not_found.html'), 404
+    
+    # Get or generate a persistent session ID for the player
+    session_id = request.cookies.get('player_session_id')
+    if not session_id:
+        session_id = ''.join(random.choices(string.ascii_lowercase + string.digits, k=16))
+    
+    response = app.make_response(render_template('game.html', room_code=room_code, session_id=session_id))
+    response.set_cookie('player_session_id', session_id, max_age=86400) # 1 day
+    return response
 
 @socketio.on('join_game')
 def handle_join(data):
     room_code = data['room']
+    session_id = data.get('session_id')
     sid = request.sid
     
     if room_code not in games:
@@ -96,12 +127,17 @@ def handle_join(data):
     game = games[room_code]
     join_room(room_code)
     
-    # Assign player
-    if game.player_x is None:
-        game.player_x = sid
+    # Check if player is rejoining
+    if game.player_x == session_id:
+        player = 'X'
+    elif game.player_o == session_id:
+        player = 'O'
+    # Assign new player
+    elif game.player_x is None:
+        game.player_x = session_id
         player = 'X'
     elif game.player_o is None:
-        game.player_o = sid
+        game.player_o = session_id
         player = 'O'
     else:
         emit('error', {'message': 'Room is full'})
@@ -113,8 +149,8 @@ def handle_join(data):
     # Start game when both players are here
     if game.player_x and game.player_o:
         game.game_started = True
-        game.last_update = datetime.now()
-        game.move_start_times = {'X': datetime.now(), 'O': datetime.now()}
+        game.last_sync_time = datetime.now()
+        game.clocks_running = {'X': True, 'O': True}
         emit('game_start', {'game': game.to_dict()}, room=room_code)
     else:
         # Send current state to the joining player
@@ -123,7 +159,7 @@ def handle_join(data):
 @socketio.on('submit_move')
 def handle_move(data):
     room_code = data['room']
-    sid = request.sid
+    session_id = data.get('session_id')
     
     if room_code not in games:
         return
@@ -131,9 +167,9 @@ def handle_move(data):
     game = games[room_code]
     
     # Determine player
-    if sid == game.player_x:
+    if session_id == game.player_x:
         player = 'X'
-    elif sid == game.player_o:
+    elif session_id == game.player_o:
         player = 'O'
     else:
         return
@@ -166,47 +202,34 @@ def handle_move(data):
             emit('invalid_move', {'message': 'First move must be on your half'})
             return
     
+    # Update timers before changing state
+    game.update_timers()
+
     # Store pending move
     game.pending_moves[player] = (row, col)
+    game.clocks_running[player] = False # Stop clock for this player
     
-    # Notify other player
-    other_player = 'O' if player == 'X' else 'X'
-    emit('move_submitted', {'player': player}, room=room_code)
+    # Notify players of updated clock status
+    emit('move_submitted', {
+        'player': player,
+        'game': game.to_dict()
+    }, room=room_code)
     
     # Check if both players have submitted
-    if 'X' in game.pending_moves and 'O' in game.pending_moves and \
-       game.pending_moves['X'] is not None and game.pending_moves['O'] is not None:
+    if game.pending_moves.get('X') and game.pending_moves.get('O'):
         execute_moves(game, room_code)
 
 def execute_moves(game, room_code):
     """Execute both pending moves and handle collisions"""
+    game.update_timers()
+    
     move_x = game.pending_moves['X']
     move_o = game.pending_moves['O']
     
-    # Update timers - subtract time spent on this move for each player
-    now = datetime.now()
-    
-    # Update time for player X
-    if game.move_start_times['X']:
-        elapsed_x = (now - game.move_start_times['X']).total_seconds()
-        game.time_left['X'] = max(0, game.time_left['X'] - elapsed_x)
-    
-    # Update time for player O
-    if game.move_start_times['O']:
-        elapsed_o = (now - game.move_start_times['O']).total_seconds()
-        game.time_left['O'] = max(0, game.time_left['O'] - elapsed_o)
-    
     # Check for time outs
-    if game.time_left['X'] <= 0:
-        game.game_over = True
-        game.winner = 'O'
-        emit('game_over', {'game': game.to_dict(), 'message': 'Player X ran out of time!'}, room=room_code)
-        game.pending_moves = {'X': None, 'O': None}
-        return
-    if game.time_left['O'] <= 0:
-        game.game_over = True
-        game.winner = 'X'
-        emit('game_over', {'game': game.to_dict(), 'message': 'Player O ran out of time!'}, room=room_code)
+    if game.game_over:
+        msg = f"Player {game.winner} won on time!" if game.winner != 'Draw' else "Draw!"
+        emit('game_over', {'game': game.to_dict(), 'message': msg}, room=room_code)
         game.pending_moves = {'X': None, 'O': None}
         return
     
@@ -243,6 +266,7 @@ def execute_moves(game, room_code):
     occupied = len(game.board)
     if occupied >= total_playable or game.moves_made >= 50:  # Limit to 50 moves
         game.game_over = True
+        game.clocks_running = {'X': False, 'O': False}
         if game.scores['X'] > game.scores['O']:
             game.winner = 'X'
         elif game.scores['O'] > game.scores['X']:
@@ -251,153 +275,120 @@ def execute_moves(game, room_code):
             game.winner = 'Draw'
         emit('game_over', {'game': game.to_dict(), 'message': f'Game over! Winner: {game.winner}'}, room=room_code)
     else:
-        # Reset move start times for the next turn
-        game.move_start_times = {'X': datetime.now(), 'O': datetime.now()}
+        # Resume both clocks
+        game.clocks_running = {'X': True, 'O': True}
+        game.last_sync_time = datetime.now()
         emit('moves_executed', {'game': game.to_dict()}, room=room_code)
     
     game.pending_moves = {'X': None, 'O': None}
 
 def calculate_scores(game):
-    """Calculate scores based on maximum length diagonal lines touching the edge"""
+    """Calculate scores based on diagonal lines connected to the edge."""
     scores = {'X': 0, 'O': 0}
     
+    def is_on_edge(pos):
+        r, c = pos
+        return r == 0 or r == BOARD_HEIGHT - 1 or c == 0 or c == BOARD_WIDTH - 1
+
+    def can_reach_edge(start_pos, player_squares):
+        """Maze search (BFS) to check if a mark can reach the edge via adjacent marks."""
+        if is_on_edge(start_pos):
+            return True
+        
+        queue = [start_pos]
+        visited = {start_pos}
+        
+        while queue:
+            r, c = queue.pop(0)
+            # Check all 8 directions for adjacency
+            for dr in [-1, 0, 1]:
+                for dc in [-1, 0, 1]:
+                    if dr == 0 and dc == 0:
+                        continue
+                    nr, nc = r + dr, c + dc
+                    if (nr, nc) in player_squares and (nr, nc) not in visited:
+                        if is_on_edge((nr, nc)):
+                            return True
+                        visited.add((nr, nc))
+                        queue.append((nr, nc))
+        return False
+
     for player in ['X', 'O']:
-        # Get all squares belonging to this player
         player_squares = {sq for sq, p in game.board.items() if p == player}
         if not player_squares:
             continue
         
-        # Find all maximum length lines
-        # A line is a sequence of marks on the same diagonal
-        all_lines = []
-        processed = set()
+        detected_lines = []
         
-        for (row, col) in player_squares:
-            if (row, col) in processed:
-                continue
-            
-            # Try each diagonal direction
-            directions = [(-1, -1), (-1, 1), (1, -1), (1, 1)]
-            
-            for dr, dc in directions:
-                # Find the longest line in this direction starting from this square
-                line = [(row, col)]
-                current_r, current_c = row, col
-                
-                # Extend in one direction
-                while True:
-                    next_r = current_r + dr
-                    next_c = current_c + dc
-                    if (next_r, next_c) in player_squares:
-                        line.append((next_r, next_c))
-                        current_r, current_c = next_r, next_c
+        # 1. Leftward diagonals (row + col = constant, incrementing by 2)
+        # sum of row+col for playable squares is always even.
+        # Range of row+col is 0 to (9+15)=24.
+        for s in range(0, BOARD_HEIGHT + BOARD_WIDTH, 2):
+            current_line = []
+            for r in range(BOARD_HEIGHT):
+                c = s - r
+                if 0 <= c < BOARD_WIDTH:
+                    if (r, c) in player_squares:
+                        current_line.append((r, c))
                     else:
-                        break
+                        if len(current_line) >= 2:
+                            detected_lines.append(list(current_line))
+                        current_line = []
+            if len(current_line) >= 2:
+                detected_lines.append(list(current_line))
                 
-                # Extend in opposite direction
-                current_r, current_c = row, col
-                while True:
-                    next_r = current_r - dr
-                    next_c = current_c - dc
-                    if (next_r, next_c) in player_squares:
-                        line.insert(0, (next_r, next_c))
-                        current_r, current_c = next_r, next_c
+        # 2. Rightward diagonals (row - col = constant, incrementing by 2)
+        # difference row-col for playable squares is always even.
+        # Range of row-col is (0-15)=-15 to (9-0)=9.
+        # Even constants: -14, -12, ..., 0, ..., 8.
+        for d in range(-(BOARD_WIDTH), BOARD_HEIGHT + 1):
+            if d % 2 != 0: continue
+            current_line = []
+            for r in range(BOARD_HEIGHT):
+                c = r - d
+                if 0 <= c < BOARD_WIDTH:
+                    if (r, c) in player_squares:
+                        current_line.append((r, c))
                     else:
-                        break
+                        if len(current_line) >= 2:
+                            detected_lines.append(list(current_line))
+                        current_line = []
+            if len(current_line) >= 2:
+                detected_lines.append(list(current_line))
+
+        # 3. For each unique line, check if it's connected to the edge
+        # Note: Diagonal detection ensures unique max-length segments per diagonal.
+        for line in detected_lines:
+            # Starting from "top" mark (first in our list as we iterated by row)
+            if can_reach_edge(line[0], player_squares):
+                scores[player] += len(line)
                 
-                # Only add if it's a valid line (length >= 2)
-                if len(line) >= 2:
-                    # Check if this line is already captured (avoid duplicates)
-                    line_tuple = tuple(sorted(line))
-                    if line_tuple not in processed:
-                        all_lines.append(line)
-                        for sq in line:
-                            processed.add(sq)
-        
-        if not all_lines:
-            continue
-        
-        # Now find which lines are connected to edge-touching shapes
-        # Build connectivity graph of all lines
-        line_graph = {i: set() for i in range(len(all_lines))}
-        
-        for i in range(len(all_lines)):
-            for j in range(i + 1, len(all_lines)):
-                # Check if lines intersect (share a square)
-                if set(all_lines[i]) & set(all_lines[j]):
-                    line_graph[i].add(j)
-                    line_graph[j].add(i)
-        
-        # Find connected components of lines
-        visited_lines = set()
-        for i in range(len(all_lines)):
-            if i in visited_lines:
-                continue
-            
-            # BFS to find connected component
-            component_lines = []
-            queue = [i]
-            visited_lines.add(i)
-            
-            while queue:
-                current = queue.pop(0)
-                component_lines.append(current)
-                for neighbor in line_graph[current]:
-                    if neighbor not in visited_lines:
-                        visited_lines.add(neighbor)
-                        queue.append(neighbor)
-            
-            # Check if this component touches the edge
-            component_squares = set()
-            for line_idx in component_lines:
-                component_squares.update(all_lines[line_idx])
-            
-            touches_edge = False
-            for (r, c) in component_squares:
-                if r == 0 or r == BOARD_HEIGHT - 1 or c == 0 or c == BOARD_WIDTH - 1:
-                    touches_edge = True
-                    break
-            
-            if touches_edge:
-                # Score all lines in this component
-                for line_idx in component_lines:
-                    scores[player] += len(all_lines[line_idx])
-    
     return scores
 
-@socketio.on('update_timer')
-def handle_timer_update(data):
-    """Update the timer when a player makes a move"""
+@socketio.on('ping_sync')
+def handle_ping_sync(data):
+    """Regular sync to keep clocks updated and check for timeouts"""
     room_code = data['room']
-    sid = request.sid
-    
     if room_code not in games:
         return
     
     game = games[room_code]
+    game.update_timers()
     
-    if sid == game.player_x:
-        player = 'X'
-    elif sid == game.player_o:
-        player = 'O'
+    if game.game_over:
+        msg = f"Player {game.winner} won on time!" if game.winner != 'Draw' else "Draw!"
+        emit('game_over', {'game': game.to_dict(), 'message': msg}, room=room_code)
     else:
-        return
-    
-    now = datetime.now()
-    elapsed = (now - game.last_update).total_seconds()
-    game.time_left[player] = max(0, game.time_left[player] - elapsed)
-    game.last_update = now
-    
-    emit('timer_update', {'time_left': game.time_left}, room=room_code)
+        emit('timer_update', {'game': game.to_dict()}, room=room_code)
 
 @socketio.on('leave_game')
 def handle_leave(data):
     room_code = data['room']
-    sid = request.sid
+    session_id = data.get('session_id')
     
     if room_code in games:
         game = games[room_code]
-        if game.player_x == sid or game.player_o == sid:
+        if game.player_x == session_id or game.player_o == session_id:
             leave_room(room_code)
             # Mark game as abandoned
             if not game.game_over:
@@ -406,13 +397,9 @@ def handle_leave(data):
 
 @socketio.on('disconnect')
 def handle_disconnect():
-    sid = request.sid
-    for room_code, game in games.items():
-        if game.player_x == sid or game.player_o == sid:
-            if not game.game_over:
-                game.game_over = True
-                emit('player_left', {'message': 'A player disconnected'}, room=room_code)
-            break
+    # We no longer end the game immediately on disconnect to allow for rejoining.
+    # Rejoining is handled by session_id in handle_join.
+    pass
 
 if __name__ == '__main__':
     socketio.run(app, debug=True, host='0.0.0.0', port=5001)
