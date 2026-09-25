@@ -17,6 +17,22 @@
             <!-- <p class="hint">Share the room code with a friend to play together</p> -->
         </div>
         
+        <div class="card">
+            <h2>Play AlphaLines</h2>
+            <select id="checkpointSelect" aria-label="Checkpoint" class="input" disabled></select>
+            <div class="search-settings">
+                <label for="searchMode">Mode</label>
+                <select id="searchMode"><option value="policy">Policy argmax</option><option value="mcts">PUCT MCTS</option></select>
+                <label id="searchTimeLabel" class="hidden" for="searchSeconds">Seconds per move
+                    <input id="searchSeconds" type="number" min="0.01" max="300" step="any" value="1">
+                </label>
+            </div>
+            <p id="modelInfo" class="hint">Loading checkpoints…</p>
+            <button id="playAlphaBtn" class="btn btn-primary" disabled>Play against AlphaLines</button>
+        </div>
+
+        <div class="card"><a href="/games" class="btn btn-secondary">Saved games</a></div>
+
         <div id="roomCreated" class="card hidden">
             <h2>Room Created!</h2>
             <p class="room-code" id="createdRoomCode">----</p>

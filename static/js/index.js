@@ -71,3 +71,37 @@ document.addEventListener('DOMContentLoaded', function() {
         }, 5000);
     }
 });
+
+document.addEventListener('DOMContentLoaded', async () => {
+    const select = document.getElementById('checkpointSelect');
+    const button = document.getElementById('playAlphaBtn');
+    const info = document.getElementById('modelInfo');
+    const mode = document.getElementById('searchMode');
+    const seconds = document.getElementById('searchSeconds');
+    mode.addEventListener('change', () => document.getElementById('searchTimeLabel').classList.toggle('hidden', mode.value !== 'mcts'));
+    try {
+        const response = await fetch('/checkpoints');
+        if (!response.ok) throw new Error('Could not list checkpoints');
+        const data = await response.json();
+        for (const name of data.checkpoints) select.add(new Option(name, name));
+        select.selectedIndex = select.options.length - 1;
+        select.disabled = button.disabled = !data.checkpoints.length;
+        info.classList.toggle('hidden', Boolean(data.checkpoints.length));
+        info.textContent = data.checkpoints.length ? '' : 'Add KLent KataGo .pt checkpoints to checkpoints/ and reload.';
+    } catch (error) { info.textContent = error.message; }
+    button.addEventListener('click', async () => {
+        if (mode.value === 'mcts' && (!seconds.value || !seconds.reportValidity())) return;
+        button.disabled = true;
+        info.classList.remove('hidden');
+        info.textContent = 'Loading model…';
+        try {
+            const response = await fetch('/create_room', {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({checkpoint: select.value, mode: mode.value, seconds: mode.value === 'mcts' ? Number(seconds.value) : 1})
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || 'Could not create game');
+            window.location.href = `/join?room=${encodeURIComponent(data.room_code)}`;
+        } catch (error) { info.textContent = error.message; button.disabled = false; }
+    });
+});

@@ -8,3 +8,12 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Local model weights
+checkpoints/
+
+# Compiled native engine
+native/target/
+
+# Local saved games
+data/
