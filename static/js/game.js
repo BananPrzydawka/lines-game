@@ -113,6 +113,12 @@ function createBoard(gameData = null) {
             } else {
                 cell.classList.add('playable');
                 cell.addEventListener('click', () => selectCell(row, col));
+                cell.addEventListener('dblclick', () => {
+                    if (gameStarted && !moveSubmitted && !cell.disabled &&
+                        selectedCell?.row === row && selectedCell?.col === col) {
+                        submitMove();
+                    }
+                });
             }
             
             gameBoard.appendChild(cell);
@@ -254,7 +260,7 @@ function selectCell(row, col) {
 
 // Submit move
 function submitMove() {
-    if (!selectedCell || moveSubmitted) {
+    if (!gameStarted || !selectedCell || moveSubmitted) {
         return;
     }
     
@@ -410,23 +416,26 @@ function showError(message) {
 function renderMoveStatus() {
     if (!latestGame) return;
     const status = document.getElementById('moveStatus');
+    let message;
     if (REPLAY_ID) {
-        status.textContent = 'Saved game · use the arrows to review moves.';
+        message = 'Saved game · use the arrows to review moves.';
     } else if (latestGame.game_over) {
-        status.textContent = 'Game complete.';
+        message = 'Game complete.';
     } else if (socket && !socket.connected) {
-        status.textContent = 'Connection lost. Reconnecting…';
+        message = 'Connection lost. Reconnecting…';
     } else if (!gameStarted) {
-        status.textContent = 'Waiting for another player to join…';
+        message = 'Waiting for another player to join…';
     } else if (moveSubmitted) {
-        status.textContent = latestGame.pending_moves?.[myPlayer]
+        message = latestGame.pending_moves?.[myPlayer]
             ? 'Move locked. Waiting for the other move…' : 'Submitting move…';
     } else if (selectedCell) {
-        status.textContent = `Selected row ${selectedCell.row + 1}, column ${selectedCell.col + 1}. Submit to lock it in.`;
+        message = `Row ${selectedCell.row + 1}, column ${selectedCell.col + 1} selected. Double-click it or use Submit.`;
     } else {
-        status.textContent = latestGame.moves_made === 0
-            ? 'Choose an empty square on your half of the board.' : 'Choose an empty square.';
+        message = latestGame.moves_made === 0
+            ? 'Choose a square on your half. Double-click to submit.'
+            : 'Choose a square. Double-click to submit.';
     }
+    if (status.textContent !== message) status.textContent = message;
     submitMoveBtn.textContent = selectedCell && !moveSubmitted
         ? `Submit row ${selectedCell.row + 1}, col ${selectedCell.col + 1}` : 'Submit move';
 }
