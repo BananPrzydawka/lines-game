@@ -317,8 +317,8 @@ h1 {
 }
 
 .cell.playable.selected {
-    background: #ff48b0;
-    box-shadow: 0 0 10px #ff48b0;
+    background: #666;
+    box-shadow: none;
 }
 
 .cell.x {
@@ -547,7 +547,7 @@ h1 {
     font-size: .95rem;
     font-weight: normal;
 }
-.cell.last-move { box-shadow: inset 0 0 0 2px #e4d9a8; }
+.cell.last-move { box-shadow: inset 0 0 0 1px #e4d9a8; }
 .cell.selected { outline: 2px solid #ffe3f3; outline-offset: -2px; }
 .analysis-controls { margin: 0 auto 20px; max-width: 460px; }
 .analysis-controls select {
@@ -634,8 +634,7 @@ a.btn { display: inline-block; text-decoration: none; }
 .player-card .timer { grid-area: timer; margin: 0; font-size: 1.55rem; font-variant-numeric: tabular-nums; }
 .player-card .score { grid-area: score; margin: 0; font-size: .85rem; }
 .player-card .score span { font-size: 1.05rem; }
-.player-card .turn-indicator { position: absolute; top: 0; left: 0; bottom: 0; width: 4px; height: auto; margin: 0; }
-.player-card .turn-indicator.active { border-radius: 8px 0 0 8px; animation: none; box-shadow: none; }
+.player-card .turn-indicator { display: none; }
 .board-container { grid-area: board; grid-column: 1 / -1; order: 0; padding: 0; background: none; border: 0; overflow-x: auto; }
 .game-board { --cell-size: clamp(18px, 4.7vw, 40px); grid-template-columns: repeat(16, var(--cell-size)); grid-template-rows: repeat(10, var(--cell-size)); gap: 2px; margin: 0 auto; }
 .cell { width: var(--cell-size); height: var(--cell-size); padding: 0; border: 0; font-family: inherit; }
