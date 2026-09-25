@@ -6,12 +6,13 @@ document.addEventListener('DOMContentLoaded', function() {
     const createdRoomCode = document.getElementById('createdRoomCode');
     const joinCreatedBtn = document.getElementById('joinCreatedBtn');
     const errorMessage = document.getElementById('errorMessage');
+    const createLabel = createRoomBtn.textContent;
 
     // Create room
     createRoomBtn.addEventListener('click', async function() {
         try {
             createRoomBtn.disabled = true;
-            createRoomBtn.textContent = 'Creating...';
+            createRoomBtn.textContent = 'Creating…';
             
             const response = await fetch('/create_room', {
                 method: 'POST',
@@ -29,11 +30,12 @@ document.addEventListener('DOMContentLoaded', function() {
             roomCreated.classList.remove('hidden');
             
             createRoomBtn.disabled = false;
-            createRoomBtn.textContent = 'Create New Room';
+            createRoomBtn.textContent = createLabel;
+            roomCreated.scrollIntoView({behavior: 'smooth', block: 'nearest'});
         } catch (error) {
             showError('Failed to create room. Please try again.');
             createRoomBtn.disabled = false;
-            createRoomBtn.textContent = 'Create New Room';
+            createRoomBtn.textContent = createLabel;
         }
     });
 
@@ -79,6 +81,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     const mode = document.getElementById('searchMode');
     const seconds = document.getElementById('searchSeconds');
     mode.addEventListener('change', () => document.getElementById('searchTimeLabel').classList.toggle('hidden', mode.value !== 'mcts'));
+    seconds.addEventListener('keydown', event => {
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+        event.preventDefault();
+        const current = Number(seconds.value);
+        const wholeSecond = event.key === 'ArrowUp' ? Math.floor(current) + 1 : Math.ceil(current) - 1;
+        seconds.value = String(Math.min(300, Math.max(0.01, wholeSecond)));
+    });
     try {
         const response = await fetch('/checkpoints');
         if (!response.ok) throw new Error('Could not list checkpoints');

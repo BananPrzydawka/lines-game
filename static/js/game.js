@@ -63,7 +63,11 @@ function init() {
     
     // Join the room
     socket.on('connect', () => socket.emit('join_game', {room: ROOM_CODE}));
-    socket.on('disconnect', () => { gameStarted = false; submitMoveBtn.disabled = true; });
+    socket.on('disconnect', () => {
+        gameStarted = false;
+        submitMoveBtn.disabled = true;
+        renderMoveStatus();
+    });
     
     // Set up event listeners
     socket.on('player_assigned', handlePlayerAssigned);
@@ -94,12 +98,15 @@ function createBoard(gameData = null) {
     // Determine playable squares (where row + col is even)
     for (let row = 0; row < BOARD_HEIGHT; row++) {
         for (let col = 0; col < BOARD_WIDTH; col++) {
-            const cell = document.createElement('div');
+            const isPlayable = (row + col) % 2 === 0;
+            const cell = document.createElement(isPlayable ? 'button' : 'div');
             cell.className = 'cell';
             cell.dataset.row = row;
             cell.dataset.col = col;
-            
-            const isPlayable = (row + col) % 2 === 0;
+            if (isPlayable) {
+                cell.type = 'button';
+                cell.setAttribute('aria-label', `Row ${row + 1}, column ${col + 1}`);
+            }
             
             if (!isPlayable) {
                 cell.classList.add('non-playable');
@@ -165,6 +172,18 @@ function updateBoardState(gameData) {
     for (const key of Object.values(gameData.last_moves || {})) {
         getCell(...key.split(',').map(Number))?.classList.add('last-move');
     }
+    cells.forEach(cell => {
+        if (cell.tagName !== 'BUTTON') return;
+        const row = Number(cell.dataset.row), col = Number(cell.dataset.col);
+        const restricted = gameData.moves_made === 0 &&
+            ((myPlayer === 'X' && col >= 8) || (myPlayer === 'O' && col < 8));
+        const occupied = cell.classList.contains('x') || cell.classList.contains('o') || cell.classList.contains('removed');
+        cell.disabled = restricted || occupied;
+        cell.setAttribute('aria-disabled', String(!gameStarted || moveSubmitted || cell.disabled));
+        cell.classList.toggle('unavailable', gameStarted && restricted);
+        const mark = cell.classList.contains('x') ? 'X' : cell.classList.contains('o') ? 'O' : occupied ? 'removed' : 'empty';
+        cell.setAttribute('aria-label', `Row ${row + 1}, column ${col + 1}: ${mark}`);
+    });
     renderAnalysis();
     // Update scores
     scoreX.textContent = gameData.scores.X;
@@ -178,6 +197,7 @@ function updateBoardState(gameData) {
         button.classList.toggle('hidden', !REPLAY_ID && !gameData.checkpoint);
         button.disabled = !enabled;
     }
+    renderMoveStatus();
 }
 
 // Get cell element by coordinates
@@ -229,6 +249,7 @@ function selectCell(row, col) {
     cell.classList.add('selected');
     submitMoveBtn.disabled = false;
     renderAnalysis();
+    renderMoveStatus();
 }
 
 // Submit move
@@ -247,6 +268,7 @@ function submitMove() {
     document.getElementById("gameError").classList.add("hidden");
     moveSubmitted = true;
     submitMoveBtn.disabled = true;
+    renderMoveStatus();
 }
 
 // Socket event handlers
@@ -286,6 +308,7 @@ function handleInvalidMove(data) {
     moveSubmitted = false;
     submitMoveBtn.disabled = false;
     renderAnalysis();
+    renderMoveStatus();
 }
 
 function handleGameOver(data) {
@@ -382,6 +405,30 @@ function showError(message) {
     const error = document.getElementById('gameError');
     error.textContent = message;
     error.classList.remove('hidden');
+}
+
+function renderMoveStatus() {
+    if (!latestGame) return;
+    const status = document.getElementById('moveStatus');
+    if (REPLAY_ID) {
+        status.textContent = 'Saved game · use the arrows to review moves.';
+    } else if (latestGame.game_over) {
+        status.textContent = 'Game complete.';
+    } else if (socket && !socket.connected) {
+        status.textContent = 'Connection lost. Reconnecting…';
+    } else if (!gameStarted) {
+        status.textContent = 'Waiting for another player to join…';
+    } else if (moveSubmitted) {
+        status.textContent = latestGame.pending_moves?.[myPlayer]
+            ? 'Move locked. Waiting for the other move…' : 'Submitting move…';
+    } else if (selectedCell) {
+        status.textContent = `Selected row ${selectedCell.row + 1}, column ${selectedCell.col + 1}. Submit to lock it in.`;
+    } else {
+        status.textContent = latestGame.moves_made === 0
+            ? 'Choose an empty square on your half of the board.' : 'Choose an empty square.';
+    }
+    submitMoveBtn.textContent = selectedCell && !moveSubmitted
+        ? `Submit row ${selectedCell.row + 1}, col ${selectedCell.col + 1}` : 'Submit move';
 }
 
 function renderAnalysis() {

@@ -3,66 +3,57 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lines Game - Strategy Board Game</title>
+    <title>Linie · Play</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-    <div class="container">
-        <h1>linie :D</h1>
-        <!-- <p class="subtitle">A strategic two-player game with simultaneous moves</p> -->
-        
-        <div class="card">
-            <h2>Create a Game</h2>
-            <button id="createRoomBtn" class="btn btn-primary">Create New Room</button>
-            <!-- <p class="hint">Share the room code with a friend to play together</p> -->
-        </div>
-        
-        <div class="card">
-            <h2>Play AlphaLines</h2>
-            <select id="checkpointSelect" aria-label="Checkpoint" class="input" disabled></select>
-            <div class="search-settings">
-                <label for="searchMode">Mode</label>
-                <select id="searchMode"><option value="policy">Policy argmax</option><option value="mcts">PUCT MCTS</option></select>
-                <label id="searchTimeLabel" class="hidden" for="searchSeconds">Seconds per move
-                    <input id="searchSeconds" type="number" min="0.01" max="300" step="any" value="1">
-                </label>
-            </div>
-            <p id="modelInfo" class="hint">Loading checkpoints…</p>
-            <button id="playAlphaBtn" class="btn btn-primary" disabled>Play against AlphaLines</button>
+    <main class="container home-container">
+        <header class="home-header">
+            <h1>linie :D</h1>
+        </header>
+
+        <div class="room-grid">
+            <section class="card room-card">
+                <h2>Create a game</h2>
+                <p>Start a room and share its code.</p>
+                <button id="createRoomBtn" class="btn btn-primary">Create room</button>
+            </section>
+            <section class="card room-card">
+                <h2>Join a game</h2>
+                <p>Enter the code from your friend.</p>
+                <div class="join-row">
+                    <input type="text" id="roomCodeInput" placeholder="ABCD" aria-label="Four-character room code" maxlength="4" class="input" autocomplete="off" spellcheck="false">
+                    <button id="joinRoomBtn" class="btn btn-secondary">Join room</button>
+                </div>
+            </section>
         </div>
 
-        <div class="card"><a href="/games" class="btn btn-secondary">Saved games</a></div>
-
-        <div id="roomCreated" class="card hidden">
-            <h2>Room Created!</h2>
+        <div id="roomCreated" class="card created-card hidden" role="status">
+            <div><h2>Room ready</h2><p>Share this code with your friend.</p></div>
             <p class="room-code" id="createdRoomCode">----</p>
-            <!-- <p class="hint">Share this code with your friend</p> -->
-            <button id="joinCreatedBtn" class="btn btn-primary">Join Now</button>
+            <button id="joinCreatedBtn" class="btn btn-primary">Join now</button>
         </div>
 
-        <div class="card">
-            <h2>Join a Game</h2>
-            <input type="text" id="roomCodeInput" placeholder="Enter room code" maxlength="4" class="input">
-            <button id="joinRoomBtn" class="btn btn-secondary">Join Room</button>
-            <!-- <p class="hint">Enter the 4-character room code</p> -->
-        </div>
-        
-        
-        <div id="errorMessage" class="error hidden"></div>
-        
-        <!-- <div class="rules-section">
-            <h2>How to Play</h2>
-            <ul class="rules">
-                <li><strong>Simultaneous Moves:</strong> Both players choose their move at the same time. Moves are revealed only after both players have locked in their choice.</li>
-                <li><strong>Collision:</strong> If both players choose the same square, that square and its 4 diagonal neighbors are removed from the game!</li>
-                <li><strong>Scoring:</strong> Score points based on diagonal lines of your marks that touch the edge of the board. A line of length 3 = 3 points, length 5 = 5 points.</li>
-                <li><strong>Chess Clock:</strong> Each player has 10 minutes total. If your time runs out, you lose!</li>
-                <li><strong>First Move:</strong> On the first move, each player must place their mark on their half of the board.</li>
-            </ul>
-        </div> -->
-    </div>
-    
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.6.1/socket.io.min.js"></script>
+        <section class="card bot-card">
+            <div><h2>Play AlphaLines</h2><p>Play against the local AI.</p></div>
+            <div class="bot-settings">
+                <label for="checkpointSelect">Checkpoint</label>
+                <select id="checkpointSelect" aria-label="Checkpoint" class="input" disabled></select>
+                <div class="search-settings">
+                    <label for="searchMode">Mode</label>
+                    <select id="searchMode"><option value="policy">Policy argmax</option><option value="mcts">PUCT MCTS</option></select>
+                    <label id="searchTimeLabel" class="hidden" for="searchSeconds">Seconds per move
+                        <input id="searchSeconds" type="number" min="0.01" max="300" step="any" value="1" inputmode="decimal">
+                    </label>
+                </div>
+                <p id="modelInfo" class="hint" role="status">Loading checkpoints…</p>
+            </div>
+            <button id="playAlphaBtn" class="btn btn-primary" disabled>Play AlphaLines</button>
+        </section>
+
+        <a href="/games" class="saved-link">Saved games →</a>
+        <p id="errorMessage" class="error hidden" role="alert"></p>
+    </main>
     <script src="{{ url_for('static', filename='js/index.js') }}"></script>
 </body>
 </html>

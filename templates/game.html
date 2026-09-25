@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Linie :D - Room {{ room_code }}</title>
+    <title>Room {{ room_code }} · Linie</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
     <div class="game-container">
         <div class="header">
-            <button onclick="window.location.href='/'" class="btn btn-secondary">← Back</button>
+            <a href="/" class="btn btn-secondary">← Menu</a>
             <div class="moves-counter">
                 <button id="previousMove" class="move-nav hidden" aria-label="Previous move" disabled>←</button>
                 <span>Move: <strong id="moveCount">0</strong></span>
@@ -43,6 +43,10 @@
         </div>
 
         <div class="controls">
+            <div class="move-action">
+                <p id="moveStatus" class="move-status" aria-live="polite">Waiting for the game…</p>
+                <button id="submitMoveBtn" class="btn btn-primary hidden" disabled>Submit move</button>
+            </div>
             <div id="analysisControls" class="analysis-controls hidden">
                 <label for="boardView">Board view</label>
                 <select id="boardView">
@@ -57,7 +61,6 @@
                 </div>
             </div>
             <p id="gameError" class="error hidden" role="alert"></p>
-            <button id="submitMoveBtn" class="btn btn-primary hidden" disabled>Submit Move</button>
         </div>
 
         <div id="gameOverModal" class="modal hidden">
